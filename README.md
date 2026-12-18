@@ -1,5 +1,7 @@
 # Shahmat — C++20 chess engine (UCI, ARMv7)
 
+[![CI](https://github.com/aehamesber-bit/Shahmat/actions/workflows/ci.yml/badge.svg)](https://github.com/aehamesber-bit/Shahmat/actions/workflows/ci.yml)
+
 A from-scratch chess engine: bitboards, alpha-beta search with pruning, and a neural
 evaluation (NNUE) loaded from Stockfish network files. Targets phones as well as desktops —
 the same source builds for x86-64 (AVX2) and ARMv7 (NEON).
