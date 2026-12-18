@@ -24,8 +24,8 @@ building each milestone.
 | M2 search | alpha-beta + qsearch + TT | **done — ~1930 Elo** |
 | M3 pruning + eval | score > 60% vs Stockfish 2200 | **done — 83.75%, ~2485 Elo** |
 | M4 pruning depth + tuning | SPRT vs 2500 | done — ~2510 Elo |
-| M5 NNUE evaluation | integrate a pre-trained net | **done — ~2840 Elo** |
-| M6 incremental accumulators | recover the lost nps | **done — 2.4 Mnps, +34 Elo** |
+| M5 NNUE evaluation | integrate a pre-trained net | **done — ~2875 Elo** |
+| M6 incremental accumulators | recover the lost nps | **done — 2.4 Mnps, +12 Elo** |
 | M7 HalfKAv2 network | Stockfish 14 net, 512-wide, 8 stacks | **done — ~2926 Elo, +172 over M6** |
 
 Measured now: perft suite passes 26/26, unit tests 203 checks / 0 failures, search gates 25/25,

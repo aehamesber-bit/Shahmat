@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: x86-64 build + gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+      - name: Perft suite
+        run: ./build/shahmat_perft
+      - name: Unit tests
+        run: ./build/shahmat_tests
+      - name: Evaluation gates
+        run: ./build/shahmat_eval_tests
+      - name: Search gates
+        run: ./build/shahmat_search_tests
+      - name: NNUE gates, both network layouts
+        run: |
+          ./build/shahmat_nnue_tests
+          ./build/shahmat_nnue_tests nets/nn-halfkp.nnue
+      - name: UCI conformance
+        run: |
+          out=$(printf 'uci\nisready\nposition startpos moves e2e4 e7e5\ngo depth 8\nquit\n' | ./build/shahmat)
+          echo "$out" | grep -q '^id name '
+          echo "$out" | grep -q '^uciok'
+          echo "$out" | grep -q '^readyok'
+          echo "$out" | grep -q '^bestmove '
+
+  armv7-cross:
+    name: ARMv7 cross build + qemu smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-arm-linux-gnueabihf qemu-user-static
+      - name: Configure
+        run: cmake -DCMAKE_TOOLCHAIN_FILE=cmake/armv7.cmake -B build-arm -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-arm -j"$(nproc)"
+      - name: Run under qemu
+        run: |
+          out=$(printf 'position startpos\ngo depth 6\nquit\n' | qemu-arm-static -L /usr/arm-linux-gnueabihf ./build-arm/shahmat)
+          echo "$out"
+          echo "$out" | grep -q '^bestmove '
