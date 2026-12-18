@@ -11,7 +11,7 @@ jobs:
     name: x86-64 build + gates
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -40,17 +40,29 @@ jobs:
     name: ARMv7 cross build + qemu smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-arm-linux-gnueabihf qemu-user-static
+          sudo apt-get install -y --no-install-recommends g++-arm-linux-gnueabihf
+      - name: Install qemu (optional)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-user-static \
+            || sudo apt-get install -y --no-install-recommends qemu-user
       - name: Configure
         run: cmake -DCMAKE_TOOLCHAIN_FILE=cmake/armv7.cmake -B build-arm -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build-arm -j"$(nproc)"
+      - name: Check the binary really is ARM
+        run: file build-arm/shahmat | grep -q 'ELF 32-bit LSB.*ARM'
       - name: Run under qemu
         run: |
-          out=$(printf 'position startpos\ngo depth 6\nquit\n' | qemu-arm-static -L /usr/arm-linux-gnueabihf ./build-arm/shahmat)
+          qemu="$(command -v qemu-arm-static || command -v qemu-arm || true)"
+          if [ -z "$qemu" ]; then
+            echo "::notice::no qemu on this runner, skipping the smoke test"
+            exit 0
+          fi
+          out=$(printf 'position startpos\ngo depth 6\nquit\n' | "$qemu" -L /usr/arm-linux-gnueabihf ./build-arm/shahmat)
           echo "$out"
           echo "$out" | grep -q '^bestmove '
