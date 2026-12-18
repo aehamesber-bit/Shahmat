@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 
 #include "shahmat.h"
@@ -11,6 +12,7 @@ struct Limits {
     int depth = 64;
     long long movetime_ms = 0;
     long long nodes = 0;
+    const std::atomic<bool>* stop = nullptr;
 };
 
 struct SearchResult {
@@ -29,7 +31,8 @@ SearchResult search(Position& pos, const Limits& lim, TranspositionTable* tt = n
 int evaluate(const Position& pos);          // NNUE when loaded and enabled, else handcrafted
 int evaluate_handcrafted(const Position& pos);
 
-// NNUE control. The net is loaded once at start-up from EvalFile.
+// NNUE control. The UCI layer loads the default net on the first position command
+// or loads an explicit path supplied through EvalFile.
 bool load_nnue(const std::string& path);
 bool nnue_enabled();
 void set_use_accumulator(bool enabled);

@@ -55,6 +55,8 @@ evaluation against the reference implementation: worst difference 1 cp over 20 r
 against Stockfish 12 for HalfKP and Stockfish 14 for HalfKAv2. `build/shahmat_nnue_tests [net]`
 runs 14 gates against either network, including 6,147 moves checked byte-for-byte against a full
 refresh. See `docs/M5.md`, `docs/M6.md` and `docs/M7.md`.
+The engine searches for bundled networks in the current directory and beside the executable or
+its project root, so launching `build/shahmat` from another working directory still loads NNUE.
 
 ```bash
 tools/match.py --games 40 --elo 2200 --movetime 150    # strength gate
@@ -85,6 +87,7 @@ qemu-arm-static -L /usr/arm-linux-gnueabihf build-arm/shahmat
 ./build/shahmat_search_tests                   # search gates (mates, tactics)
 ./build/shahmat_nnue_tests                     # 14 NNUE gates on the default net
 ./build/shahmat_nnue_tests nets/nn-halfkp.nnue # ... and on the other layout
+python3 tests/uci_stop.py ./build/shahmat      # stop must return bestmove promptly
 ```
 
 The network verifier compares our evaluation with a reference Stockfish build:
@@ -138,5 +141,5 @@ reverse-engineered from the files and cross-checked against the reference builds
 
 ## Licence
 
-GPLv3 (`LICENSE`), because the bundled networks are GPLv3. Copyright (C) 2026 the shahmat
-authors. Development was assisted by OpenHands AI agents (see `ROADMAP.md`).
+GPLv3 (`LICENSE`), because the bundled networks are GPLv3. Copyright (C) 2026 AehamEsper.
+Project maintainer: AehamEsper.

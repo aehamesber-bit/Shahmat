@@ -21,6 +21,7 @@ const int PIECE_VALUE[PIECE_TYPE_NB] = {100, 320, 330, 500, 900, 20000};
 struct SearchContext {
     Position* pos = nullptr;
     TranspositionTable* tt = nullptr;
+    const std::atomic<bool>* external_stop = nullptr;
     long long nodes = 0;
     long long node_limit = 0;
     long long movetime_ms = 0;
@@ -50,6 +51,10 @@ bool time_up(const SearchContext& ctx) {
 
 bool should_stop(SearchContext& ctx) {
     if (ctx.stopped) return true;
+    if (ctx.external_stop && ctx.external_stop->load(std::memory_order_relaxed)) {
+        ctx.stopped = true;
+        return true;
+    }
     if (ctx.node_limit > 0 && ctx.nodes >= ctx.node_limit) {
         ctx.stopped = true;
         return true;
@@ -452,6 +457,7 @@ SearchResult search(Position& pos, const Limits& lim, TranspositionTable* tt) {
     SearchContext ctx;
     ctx.pos = &pos;
     ctx.tt = tt;
+    ctx.external_stop = lim.stop;
     ctx.node_limit = lim.nodes;
     ctx.movetime_ms = lim.movetime_ms;
     ctx.start = std::chrono::steady_clock::now();

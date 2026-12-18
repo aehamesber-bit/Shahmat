@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 project(shahmat CXX)
 
+find_package(Threads REQUIRED)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -26,6 +28,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
   target_compile_options(shahmat_core PRIVATE -mavx2)
 endif()
 target_include_directories(shahmat_core PUBLIC src)
+target_link_libraries(shahmat_core PUBLIC Threads::Threads)
 
 add_executable(shahmat src/main.cpp)
 target_link_libraries(shahmat PRIVATE shahmat_core)

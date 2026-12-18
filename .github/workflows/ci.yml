@@ -35,6 +35,8 @@ jobs:
           echo "$out" | grep -q '^uciok'
           echo "$out" | grep -q '^readyok'
           echo "$out" | grep -q '^bestmove '
+      - name: UCI stop responsiveness
+        run: python3 tests/uci_stop.py ./build/shahmat
 
   armv7-cross:
     name: ARMv7 cross build + qemu smoke

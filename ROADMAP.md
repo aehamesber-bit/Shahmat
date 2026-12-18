@@ -2,8 +2,8 @@
 
 Chess engine in C++20: UCI, ARMv7 phones, target ≈3000 Elo.
 
-Roles: **master** (the agent) sets scope and verifies, **opencode** implements the heavy
-modules, an independent **reviewer** model audits every milestone with numbers.
+Project owner and maintainer: **AehamEsper**. Project decisions, implementation, and milestone
+verification are maintained under this identity.
 
 The table below is the original plan, kept for the reasoning. What was actually built, with
 measured numbers, is the status table in `README.md`; the notes per milestone are in `docs/`.

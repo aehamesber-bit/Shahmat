@@ -1,4 +1,5 @@
 // Search gates. Expected best moves were verified against Stockfish 17.1 at depth 14.
+#include <atomic>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -76,6 +77,24 @@ void test_startpos_sanity() {
     check(r.depth == 5, "startpos: reached the requested depth");
 }
 
+void test_external_stop() {
+    Position pos;
+    TranspositionTable tt;
+    tt.resize(1);
+    std::atomic<bool> stop{true};
+    Limits lim;
+    lim.depth = 64;
+    lim.stop = &stop;
+    SearchResult r = search(pos, lim, &tt);
+    std::vector<Move> legal;
+    generate_legal_moves(pos, legal);
+    bool found = false;
+    for (Move m : legal)
+        if (m == r.move) found = true;
+    check(found, "external stop: returns a legal fallback move");
+    check(r.nodes == 0, "external stop: stops before searching nodes");
+}
+
 void test_tt_basics() {
     TranspositionTable tt;
     tt.resize(1);
@@ -101,6 +120,7 @@ int main() {
     test_tt_basics();
     test_tactics();
     test_startpos_sanity();
+    test_external_stop();
     std::printf("\n%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
