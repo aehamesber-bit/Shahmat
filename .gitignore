@@ -1,0 +1,8 @@
+build/
+build-arm/
+builds/
+.venv/
+*.o
+*.log
+*.pgn
+__pycache__/
