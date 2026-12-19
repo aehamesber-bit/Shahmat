@@ -127,9 +127,11 @@ struct StateInfo {
     int castling;
     Square ep;
     int halfmove;
+    int fullmove;  // FEN move number (advances after Black's move)
     int captured;  // Piece, or EMPTY
     Square king_sq[COLOR_NB];
     Bitboard checkers;
+    bool null_move;  // this state was reached by a search-only null move
 };
 
 class Position {
@@ -194,6 +196,9 @@ class Position {
 uint64_t zobrist_piece(Piece p, Square s);
 
 // --- move generation (implemented in movegen.cpp) ------------------------
+// The mutable overload tests moves in-place and always restores the position. The const overload
+// preserves its input by testing moves on one private copy.
+void generate_legal_moves(Position& pos, std::vector<Move>& out);
 void generate_legal_moves(const Position& pos, std::vector<Move>& out);
 void generate_pseudo_legal_moves(const Position& pos, std::vector<Move>& out);
 

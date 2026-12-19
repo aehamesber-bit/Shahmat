@@ -90,7 +90,7 @@ const char* kPositions[] = {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const std::string net = argc > 1 ? argv[1] : "nets/nn-halfkp.nnue";
+    const std::string net = argc > 1 ? argv[1] : "nets/nn-3475407dc199.nnue";
     if (!load_nnue(net)) {
         std::printf("FAIL  could not load %s\n1 checks, 1 failures\n", net.c_str());
         return 1;

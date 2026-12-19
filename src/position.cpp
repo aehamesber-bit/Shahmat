@@ -73,6 +73,25 @@ char char_from_piece(Piece p) {
     return (p >= W_PAWN && p <= B_KING) ? tbl[int(p)] : '.';
 }
 
+bool ep_is_capturable(const Position& pos, Color side, Square ep) {
+    if (!is_ok(ep) || !pos.empty(ep)) return false;
+    const Square captured = make_square(file_of(ep), rank_of(ep) + (side == WHITE ? -1 : 1));
+    if (!is_ok(captured) || pos.piece_on(captured) != make_piece(Color(side ^ 1), PAWN)) return false;
+
+    const Square king = pos.king_sq(side);
+    if (!is_ok(king)) return false;
+    Bitboard candidates = bb::pawn_attacks[Color(side ^ 1)][ep] & pos.pieces(side, PAWN);
+    while (candidates) {
+        const Square from = bb::pop_lsb(candidates);
+        Bitboard occ = pos.occupied() & ~square_bb(from) & ~square_bb(captured);
+        occ |= square_bb(ep);
+        const Bitboard attackers =
+            pos.attackers_to(king, occ) & pos.pieces(Color(side ^ 1)) & ~square_bb(captured);
+        if (!attackers) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 uint64_t zobrist_piece(Piece p, Square s) {
@@ -166,7 +185,9 @@ void Position::set_fen(const std::string& fen) {
     st_->castling = cr;
     st_->ep = ep_sq;
     st_->halfmove = halfmove;
+    st_->fullmove = fullmove > 0 ? fullmove : 1;
     st_->captured = EMPTY;
+    st_->null_move = false;
     st_->king_sq[WHITE] = NO_SQUARE;
     st_->king_sq[BLACK] = NO_SQUARE;
     for (int s = 0; s < 64; ++s) {
@@ -180,7 +201,7 @@ void Position::set_fen(const std::string& fen) {
         if (board_[s] != EMPTY) k ^= Z_PIECE[board_[s]][s];
     if (side_ == BLACK) k ^= Z_SIDE;
     k ^= Z_CASTLE[cr & 0xF];
-    if (ep_sq != NO_SQUARE) k ^= Z_EP[file_of(ep_sq)];
+    if (ep_is_capturable(*this, side_, ep_sq)) k ^= Z_EP[file_of(ep_sq)];
     st_->key = k;
 
     update_checkers();
@@ -217,7 +238,8 @@ std::string Position::fen() const {
     out += (st_->ep == NO_SQUARE) ? "-" : square_name(st_->ep);
     out += ' ';
     out += std::to_string(st_->halfmove);
-    out += " 1";
+    out += ' ';
+    out += std::to_string(st_->fullmove);
     return out;
 }
 
@@ -254,6 +276,19 @@ bool Position::is_draw() const {
     // K+N or K+B vs K
     if (w == 2 && b == 1 && (pieces(WHITE, KNIGHT) | pieces(WHITE, BISHOP))) return true;
     if (b == 2 && w == 1 && (pieces(BLACK, KNIGHT) | pieces(BLACK, BISHOP))) return true;
+
+    // A threefold repetition needs the same side to move, pieces, castling rights, and
+    // en-passant state. Only reversible moves can lead back to the same position, so the
+    // halfmove clock bounds the scan. A null move is search-only and breaks real history.
+    int occurrences = 1;
+    const int available = int(st_ - states_);
+    const int scan_limit = std::min(std::max(st_->halfmove, 0), available);
+    for (int distance = 1; distance <= scan_limit; ++distance) {
+        const StateInfo* transition = st_ - distance + 1;
+        const StateInfo* prior = st_ - distance;
+        if (transition->null_move || prior->null_move) break;
+        if ((distance & 1) == 0 && prior->key == st_->key && ++occurrences >= 3) return true;
+    }
     return false;
 }
 
@@ -275,6 +310,7 @@ StateInfo* Position::push_state() {
     *st = *st_;
     st->captured = EMPTY;
     st->ep = NO_SQUARE;
+    st->null_move = false;
     return st;
 }
 
@@ -289,7 +325,7 @@ void Position::apply(Move m) {
 
     uint64_t k = prev->key;
     k ^= Z_CASTLE[prev->castling & 0xF];
-    if (prev->ep != NO_SQUARE) k ^= Z_EP[file_of(prev->ep)];
+    if (ep_is_capturable(*this, us, prev->ep)) k ^= Z_EP[file_of(prev->ep)];
 
     Square cap_sq = NO_SQUARE;
     if (flags == EP_CAPTURE) {
@@ -332,13 +368,14 @@ void Position::apply(Move m) {
     }
 
     st->halfmove = (type_of(moving) == PAWN || st->captured != EMPTY) ? 0 : prev->halfmove + 1;
+    st->fullmove = prev->fullmove + (us == BLACK ? 1 : 0);
 
     if (type_of(moving) == KING) st->king_sq[us] = to;
 
     side_ = them;
     k ^= Z_SIDE;
     k ^= Z_CASTLE[cr & 0xF];
-    if (st->ep != NO_SQUARE) k ^= Z_EP[file_of(st->ep)];
+    if (ep_is_capturable(*this, side_, st->ep)) k ^= Z_EP[file_of(st->ep)];
     st->key = k;
 
     st_ = st;
@@ -383,9 +420,14 @@ bool Position::make_null() {
     if (st_->checkers) return false;
 
     StateInfo* st = push_state();
-    st->halfmove += 1;
+    const StateInfo& prev = *(st - 1);
+    st->halfmove = prev.halfmove;  // a search-only null move is not a game ply
+    st->fullmove = prev.fullmove;
+    st->ep = NO_SQUARE;
+    st->null_move = true;
     st->checkers = 0;  // the side that just passed was not in check, so neither is the mover
-    st->key = st_->key ^ Z_SIDE;
+    st->key = prev.key ^ Z_SIDE;
+    if (ep_is_capturable(*this, side_, prev.ep)) st->key ^= Z_EP[file_of(prev.ep)];
     st_ = st;
     side_ = Color(side_ ^ 1);
     ++ply_;

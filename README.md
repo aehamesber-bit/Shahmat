@@ -6,8 +6,9 @@ A from-scratch chess engine: bitboards, alpha-beta search with pruning, and a ne
 evaluation (NNUE) loaded from Stockfish network files. Targets phones as well as desktops —
 the same source builds for x86-64 (AVX2) and ARMv7 (NEON).
 
-Measured strength: **~2926 Elo** against Stockfish 14 at `UCI_Elo 3000`
-(100 games, 10W 59D 31L, 100 ms/move; 95% CI 2852–2994).
+Archived strength estimate: **~2926 Elo** against Stockfish 14 at `UCI_Elo 3000`
+(100 games, 10W 59D 31L, 100 ms/move; 95% CI 2852–2994). This short match is a noisy
+estimate, not a current independent reproduction; see `benchmarks/results.md`.
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
@@ -30,11 +31,13 @@ building each milestone.
 | M6 incremental accumulators | recover the lost nps | **done — 2.4 Mnps, +12 Elo** |
 | M7 HalfKAv2 network | Stockfish 14 net, 512-wide, 8 stacks | **done — ~2926 Elo, +172 over M6** |
 
-Measured now: perft suite passes 26/26, unit tests 203 checks / 0 failures, search gates 25/25,
-6.3 Mnps perft on x86 (0.57 under qemu-arm), depth 9 in one second from the start position.
-Strength: 40 games against Stockfish at `UCI_Elo 2500` scored 51.25% (17W 7D 16L) with the
-handcrafted evaluation and **87.5% (31W 8D 1L)** with the NNUE evaluation, i.e. about
-**2510 vs 2840 Elo**: the network alone is worth +329 Elo. Clock play is implemented
+Current verification: CTest passes all 8 registered suites; perft is exact for all 26 cases,
+unit tests pass 1,049 checks, evaluation 12, search 30, and each NNUE layout 14. On the local
+x86-64 sandbox (GCC 12.2, AVX2), start-position perft depth 5 measured a median 13.8 Mnps over
+five runs; a 1-second NNUE search reached depth 11 at a median 1.53 Mnps over three runs. These
+are machine-specific throughput measurements, not Elo estimates. The historical 40-game result
+against `UCI_Elo 2500` scored 51.25% (17W 7D 16L) with handcrafted evaluation and **87.5%
+(31W 8D 1L)** with NNUE, an estimated +329 Elo for the network. Clock play is implemented
 (`go wtime/btime/winc/binc`).
 
 ## NNUE
@@ -47,21 +50,27 @@ default. Two families are supported and picked automatically from the file heade
 | `nets/nn-3475407dc199.nnue` (46 MB) | HalfKAv2 45056→512×2→16→32→1, 8 material stacks | **default** |
 | `nets/nn-halfkp.nnue` (21 MB) | HalfKP 41024→256×2→32→32→1 | fallback |
 
-`setoption name EvalFile value <file>` switches between them at runtime. The HalfKAv2 net is
-worth **+172 Elo** (58W 59D 3L over 120 games) for about 10% of the nodes per second. Accumulators are updated incrementally down the search
-tree (0.4 us per evaluation, 2.4 Mnps of search), so the network costs depth but not much of it; `setoption name UseNNUE value false` falls back to the
-handcrafted evaluation, which is how the two were compared. `tools/nnue_verify.py` checks our
-evaluation against the reference implementation: worst difference 1 cp over 20 random positions,
-against Stockfish 12 for HalfKP and Stockfish 14 for HalfKAv2. `build/shahmat_nnue_tests [net]`
-runs 14 gates against either network, including 6,147 moves checked byte-for-byte against a full
-refresh. See `docs/M5.md`, `docs/M6.md` and `docs/M7.md`.
-The engine searches for bundled networks in the current directory and beside the executable or
-its project root, so launching `build/shahmat` from another working directory still loads NNUE.
+`setoption name EvalFile value <file>` switches between them at runtime. The archived 120-game
+A/B result for HalfKAv2 is **+172 Elo** over HalfKP (95% CI +107…+250); see
+`benchmarks/results.md` for the sample sizes and caveats. Accumulators are updated incrementally
+down the search tree, and `setoption name UseNNUE value false` switches to the handcrafted
+evaluation. `tools/nnue_verify.py` compares our evaluation with a reference build; the recorded
+result is at most 1 cp over 20 positions for each supported network. The command
+`./build/shahmat_nnue_tests [net]` runs 14 gates per layout, including 6,147 moves compared with
+a full refresh. See
+`docs/M5.md`, `docs/M6.md` and `docs/M7.md` for the historical implementation notes. The engine
+searches for bundled networks in the current directory and beside the executable or its project
+root, so launching `build/shahmat` from another working directory still loads NNUE.
 
 ```bash
-tools/match.py --games 40 --elo 2200 --movetime 150    # strength gate
-tools/match.py --games 20 --elo 2400 --clock 15 --inc 0.5   # real clock
+# Fast tuning smoke test; too small/short for a stable rating claim.
+python3 tools/match.py --games 40 --elo 2200 --movetime 150
+
+# Longer rating run: at least 200 games, paired colours per opening, varied openings.
+python3 tools/match.py --games 200 --elo 2500 --clock 10 --inc 0.1 --seed 1 --json results.json
 ```
+
+Match runs require `python-chess` (`python3 -m pip install python-chess`).
 
 ## Build
 
@@ -79,6 +88,14 @@ qemu-arm-static -L /usr/arm-linux-gnueabihf build-arm/shahmat
 
 ## Verify
 
+Run the complete registered suite (perft, unit/eval/search, both NNUE layouts, and UCI tests):
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Individual gates are also available:
+
 ```bash
 ./build/shahmat_perft                          # perft suite, must print PERFT PASSED
 ./build/shahmat_perft divide "<fen>" 4         # per-move breakdown for debugging
@@ -93,36 +110,48 @@ python3 tests/uci_stop.py ./build/shahmat      # stop must return bestmove promp
 The network verifier compares our evaluation with a reference Stockfish build:
 
 ```bash
-tools/nnue_verify.py --reference /path/to/stockfish --positions 20
+python3 tools/nnue_verify.py --reference /path/to/stockfish --positions 20
 ```
 
 ## Play
 
-Any UCI GUI (Arena, CuteChess, BanksiaGUI) or:
+Load `build/shahmat` in any UCI GUI (Arena, CuteChess, BanksiaGUI), or run it interactively:
 
 ```bash
-printf 'uci\nisready\nposition startpos\ngo depth 6\nquit\n' | ./build/shahmat
+./build/shahmat
 ```
+
+Send `uci`, `isready`, `position startpos`, then `go depth 6`; wait for `bestmove` before sending
+`quit`. The UCI test in `tests/uci_protocol.py` demonstrates a complete, synchronized command
+sequence.
 
 ## Layout
 
 ```
-src/shahmat.h    types + the contract every module implements
-src/bitboard.cpp attack tables, ray attacks, move encoding
-src/position.cpp FEN, make/unmake, zobrist, perft
-src/movegen.cpp  pseudo-legal + legal move generation
-src/eval.cpp     evaluation (material baseline, tapered PST next)
-src/search.cpp   search (random mover placeholder, alpha-beta next)
-src/uci.cpp      UCI protocol loop
-tests/perft.cpp  perft suite (ground truth)
-tests/unit.cpp   invariants
+src/shahmat.h    core types, Position/state, move and NNUE accumulator contracts
+src/bitboard.cpp leaper tables, ray-based sliding attacks, square/move helpers
+src/position.cpp FEN, make/unmake, Zobrist, repetition/draw detection, perft
+src/movegen.cpp  pseudo-legal generation and legal filtering
+src/eval.cpp     tapered handcrafted evaluation and NNUE dispatch/options
+src/nnue.h/.cpp  HalfKP/HalfKAv2 loader, feature indexing, incremental accumulators, SIMD inference
+src/search.h/.cpp iterative-deepening PVS, quiescence, pruning, move ordering, TT integration
+src/tt.h/.cpp    fixed-size transposition table and rule-50-aware search keys
+src/uci.h/.cpp   threaded UCI loop, options, clocks, stop/join handling
+src/main.cpp     engine entry point
+tests/           perft, unit, eval, search, NNUE, UCI protocol and stop tests
+tools/           match runner and NNUE reference verifier
+docs/            historical milestone implementation notes
+benchmarks/      archived match results and current verification measurements
+cmake/           ARMv7 cross-compilation toolchain
 ```
 
 ## Notes
 
-- Positions are cheap to copy (`StateInfo` stack of 256, explicit copy ctor that
-  re-points `st_` into the copy's own stack).
-- Sliding attacks use ray tables; magic bitboards are a later speed step.
+- `Position` owns a 256-entry `StateInfo` stack; its explicit copy operations re-point `st_` into
+the copy's own stack. The hot mutable legal-move path tests candidates with make/unmake and
+restores the position instead of copying the full stack for every candidate. A const overload
+uses one private copy to preserve its input.
+- Sliding attacks use ray tables rather than magic bitboards.
 
 ## Networks
 

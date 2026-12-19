@@ -35,6 +35,10 @@ struct SearchContext {
     bool use_acc = false;
 };
 
+inline uint64_t tt_key(const Position& pos) {
+    return TranspositionTable::make_key(pos.key(), pos.halfmove_clock());
+}
+
 // Static evaluation of the current position, reusing the accumulator when it is maintained.
 inline int eval_at(const SearchContext& ctx, int ply) {
     if (!ctx.use_acc || ply >= int(ctx.acc.size())) return evaluate(*ctx.pos);
@@ -169,6 +173,7 @@ int quiescence(SearchContext& ctx, int alpha, int beta, int ply) {
     if (should_stop(ctx)) return 0;
 
     Position& pos = *ctx.pos;
+    if (ply > 0 && pos.is_draw()) return VALUE_DRAW;
     if (ply >= MAX_PLY) return eval_at(ctx, ply);
 
     const bool in_check = pos.in_check();
@@ -182,7 +187,7 @@ int quiescence(SearchContext& ctx, int alpha, int beta, int ply) {
     Move tt_move = 0;
     if (ctx.tt) {
         int tt_score = 0;
-        if (ctx.tt->probe(pos.key(), 0, alpha, beta, ply, tt_score, tt_move)) return tt_score;
+        if (ctx.tt->probe(tt_key(pos), 0, alpha, beta, ply, tt_score, tt_move)) return tt_score;
     }
 
     std::vector<Move> moves;
@@ -231,10 +236,11 @@ int quiescence(SearchContext& ctx, int alpha, int beta, int ply) {
 
     // Store qsearch result (optional but harmless/useful).
     if (ctx.tt && !ctx.stopped) {
+        const uint64_t key = tt_key(pos);
         if (best >= beta)
-            ctx.tt->store(pos.key(), 0, best, TT_LOWER, best_move, ply);
+            ctx.tt->store(key, 0, best, TT_LOWER, best_move, ply);
         else if (best_move != 0)
-            ctx.tt->store(pos.key(), 0, best, TT_UPPER, best_move, ply);
+            ctx.tt->store(key, 0, best, TT_UPPER, best_move, ply);
     }
 
     return best;
@@ -257,7 +263,7 @@ int negamax(SearchContext& ctx, int depth, int alpha, int beta, int ply, bool is
 
     if (ply >= MAX_PLY) return eval_at(ctx, ply);
 
-    const uint64_t key = pos.key();
+    const uint64_t key = tt_key(pos);
     const int original_alpha = alpha;
     Move tt_move = 0;
 
@@ -389,7 +395,7 @@ int search_root(SearchContext& ctx, int depth, Move prev_best, int alpha, int be
         int tt_score = 0;
         Move m2 = 0;
         // Just try to get a TT move hint.
-        if (ctx.tt->probe(pos.key(), 0, -INF, INF, 0, tt_score, m2)) tt_move = m2;
+        if (ctx.tt->probe(tt_key(pos), 0, -INF, INF, 0, tt_score, m2)) tt_move = m2;
         else if (m2 != 0) tt_move = m2;
     }
     if (prev_best != 0) tt_move = prev_best; // prefer last iteration's best
@@ -442,7 +448,7 @@ int search_root(SearchContext& ctx, int depth, Move prev_best, int alpha, int be
             flag = TT_UPPER;
         else if (best_score >= original_beta)
             flag = TT_LOWER;
-        ctx.tt->store(pos.key(), root_depth, best_score, flag, best_move, 0);
+        ctx.tt->store(tt_key(pos), root_depth, best_score, flag, best_move, 0);
     }
     return best_score;
 }

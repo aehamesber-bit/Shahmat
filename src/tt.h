@@ -13,6 +13,10 @@ enum TTFlag : uint8_t { TT_NONE = 0, TT_EXACT = 1, TT_LOWER = 2, TT_UPPER = 3 };
 // Fixed-size, always-replace-by-depth transposition table.
 class TranspositionTable {
    public:
+    // Mix the fifty-move counter into the board hash so positions with different draw
+    // horizons cannot share a search score. Values at/above 100 are already terminal draws.
+    static uint64_t make_key(uint64_t zobrist_key, int halfmove_clock);
+
     void resize(size_t megabytes);
     void clear();
     void new_search();  // bump the generation counter (keeps entries, marks them old)

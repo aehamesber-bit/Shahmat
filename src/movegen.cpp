@@ -133,13 +133,20 @@ void generate_pseudo_legal_moves(const Position& pos, std::vector<Move>& out) {
     generate_king_moves(pos, us, own, occupied, out);
 }
 
-void generate_legal_moves(const Position& pos, std::vector<Move>& out) {
+void generate_legal_moves(Position& pos, std::vector<Move>& out) {
     std::vector<Move> pseudo;
     generate_pseudo_legal_moves(pos, pseudo);
     for (Move m : pseudo) {
-        Position copy = pos;
-        if (copy.make_move(m)) out.push_back(m);
+        if (pos.make_move(m)) {
+            out.push_back(m);
+            pos.unmake_move(m);
+        }
     }
+}
+
+void generate_legal_moves(const Position& pos, std::vector<Move>& out) {
+    Position copy = pos;
+    generate_legal_moves(copy, out);
 }
 
 }  // namespace shahmat

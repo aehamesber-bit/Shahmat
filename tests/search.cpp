@@ -96,22 +96,34 @@ void test_external_stop() {
 }
 
 void test_tt_basics() {
+    const uint64_t zobrist = 0x1234567890ABCDEFULL;
+    check(TranspositionTable::make_key(zobrist, 17) ==
+              TranspositionTable::make_key(zobrist, 17),
+          "tt: same board and halfmove clock produce the same key");
+    check(TranspositionTable::make_key(zobrist, 17) !=
+              TranspositionTable::make_key(zobrist, 99),
+          "tt: different fifty-move horizons produce different keys");
+
     TranspositionTable tt;
     tt.resize(1);
     check(tt.entries() > 100, "tt: resize(1MB) allocates entries");
+    const uint64_t key17 = TranspositionTable::make_key(zobrist, 17);
+    const uint64_t key99 = TranspositionTable::make_key(zobrist, 99);
     Move m = make_move(parse_square("e2"), parse_square("e4"));
-    tt.store(0x1234567890ABCDEFULL, 7, 42, TT_EXACT, m, 0);
+    tt.store(key17, 7, 42, TT_EXACT, m, 0);
     int score = 0;
     Move hit = 0;
-    bool ok = tt.probe(0x1234567890ABCDEFULL, 7, -100, 100, 0, score, hit);
+    bool ok = tt.probe(key17, 7, -100, 100, 0, score, hit);
     check(ok, "tt: exact hit");
     check(score == 42, "tt: score round-trips");
     check(hit == m, "tt: move round-trips");
     int s2 = 0;
     Move h2 = 0;
+    check(!tt.probe(key99, 7, -100, 100, 0, s2, h2),
+          "tt: position with a different halfmove clock misses");
     check(!tt.probe(0x1111111111111111ULL, 7, -100, 100, 0, s2, h2), "tt: miss on unknown key");
     tt.clear();
-    check(!tt.probe(0x1234567890ABCDEFULL, 7, -100, 100, 0, s2, h2), "tt: clear empties the table");
+    check(!tt.probe(key17, 7, -100, 100, 0, s2, h2), "tt: clear empties the table");
 }
 
 }  // namespace

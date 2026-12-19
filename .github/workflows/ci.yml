@@ -16,27 +16,8 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build -j"$(nproc)"
-      - name: Perft suite
-        run: ./build/shahmat_perft
-      - name: Unit tests
-        run: ./build/shahmat_tests
-      - name: Evaluation gates
-        run: ./build/shahmat_eval_tests
-      - name: Search gates
-        run: ./build/shahmat_search_tests
-      - name: NNUE gates, both network layouts
-        run: |
-          ./build/shahmat_nnue_tests
-          ./build/shahmat_nnue_tests nets/nn-halfkp.nnue
-      - name: UCI conformance
-        run: |
-          out=$(printf 'uci\nisready\nposition startpos moves e2e4 e7e5\ngo depth 8\nquit\n' | ./build/shahmat)
-          echo "$out" | grep -q '^id name '
-          echo "$out" | grep -q '^uciok'
-          echo "$out" | grep -q '^readyok'
-          echo "$out" | grep -q '^bestmove '
-      - name: UCI stop responsiveness
-        run: python3 tests/uci_stop.py ./build/shahmat
+      - name: Test suite
+        run: ctest --test-dir build --output-on-failure
 
   armv7-cross:
     name: ARMv7 cross build + qemu smoke
@@ -65,6 +46,4 @@ jobs:
             echo "::notice::no qemu on this runner, skipping the smoke test"
             exit 0
           fi
-          out=$(printf 'position startpos\ngo depth 6\nquit\n' | "$qemu" -L /usr/arm-linux-gnueabihf ./build-arm/shahmat)
-          echo "$out"
-          echo "$out" | grep -q '^bestmove '
+          python3 tests/uci_protocol.py "$qemu" -L /usr/arm-linux-gnueabihf ./build-arm/shahmat

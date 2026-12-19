@@ -4,6 +4,15 @@
 
 namespace shahmat {
 
+uint64_t TranspositionTable::make_key(uint64_t zobrist_key, int halfmove_clock) {
+    uint64_t rule50 = static_cast<uint64_t>(std::clamp(halfmove_clock, 0, 100));
+    rule50 += 0x9E3779B97F4A7C15ULL;
+    rule50 = (rule50 ^ (rule50 >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    rule50 = (rule50 ^ (rule50 >> 27)) * 0x94D049BB133111EBULL;
+    rule50 ^= rule50 >> 31;
+    return zobrist_key ^ rule50;
+}
+
 void TranspositionTable::resize(size_t megabytes) {
     size_t bytes = megabytes * 1024 * 1024;
     size_t count = bytes / sizeof(Entry);

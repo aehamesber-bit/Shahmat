@@ -37,8 +37,10 @@ Stockfish with `UCI_LimitStrength=true` and `UCI_Elo=<target>`, then reports:
 - Elo difference with a 95% confidence interval,
 - the implied engine rating (opponent rating + difference).
 
-Rules: ≥ 200 games for a milestone gate, time control 10s+0.1s, opening book of ≥ 20 diverse
-positions so games are not all the same, and every result archived under `benchmarks/`.
+For a rating claim, use ≥ 200 games at 10s+0.1s and at least 20 diverse openings, and archive
+the result and seed under `benchmarks/`. The runner now schedules 24 seeded openings in pairs,
+with the engines swapping colours for the second game of each pair. Shorter or faster matches are
+useful for tuning, but must be labelled as preliminary rather than a stable rating estimate.
 
 ## Correctness gates that never regress
 
@@ -50,10 +52,11 @@ positions so games are not all the same, and every result archived under `benchm
 ## Layout
 
 ```
-src/      engine (shahmat.h is the contract; movegen/eval/search/uci modules)
-tests/    perft.cpp (ground truth), unit.cpp (invariants)
-tools/    match.py (UCI match + Elo CI), bench.sh
+src/       engine modules (Position, move generation, evaluation, search, TT, UCI)
+tests/    perft, unit/eval/search/NNUE gates, and UCI integration tests
+tools/    match.py (UCI match + Elo CI), nnue_verify.py (reference checks)
 cmake/    armv7.cmake cross toolchain
-builds/   produced binaries
-docs/     milestone notes, benchmark archives
+build/    CMake output (ignored by Git)
+docs/     historical milestone notes
+benchmarks/ archived strength data and current verification measurements
 ```

@@ -60,3 +60,26 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm")
   target_compile_options(shahmat_core PRIVATE -march=armv7-a -mfpu=neon -mfloat-abi=hard)
   message(STATUS "shahmat: building for ARMv7 (NEON)")
 endif()
+
+enable_testing()
+add_test(NAME perft COMMAND shahmat_perft)
+add_test(NAME unit COMMAND shahmat_tests)
+add_test(NAME evaluation COMMAND shahmat_eval_tests)
+add_test(NAME search COMMAND shahmat_search_tests)
+add_test(NAME nnue_halfkav2 COMMAND shahmat_nnue_tests)
+add_test(NAME nnue_halfkp
+  COMMAND shahmat_nnue_tests ${CMAKE_CURRENT_SOURCE_DIR}/nets/nn-halfkp.nnue)
+set_tests_properties(perft unit evaluation search nnue_halfkav2 nnue_halfkp
+  PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME uci_protocol
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/uci_protocol.py
+            $<TARGET_FILE:shahmat>)
+  add_test(NAME uci_stop
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/uci_stop.py
+            $<TARGET_FILE:shahmat>)
+  set_tests_properties(uci_protocol uci_stop
+    PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endif()

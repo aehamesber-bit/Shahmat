@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Play shahmat against Stockfish and estimate the Elo difference.
 
-  tools/match.py --games 100 --elo 2000 --movetime 100
-  tools/match.py --games 200 --elo 2200 --depth 6 --pgn /tmp/m.pgn
+  tools/match.py --games 200 --elo 2000 --movetime 100
+  tools/match.py --games 200 --elo 2200 --clock 10 --inc 0.1 --pgn /tmp/m.pgn
 
 Score is reported from shahmat's point of view; the Elo gap uses the usual
 logistic conversion and a 95% interval from the binomial standard error.
@@ -35,7 +35,30 @@ OPENINGS = [
     ["e2e4", "e7e5", "f2f4", "e5f4", "g1f3"],
     ["d2d4", "f7f5", "g2g3", "g8f6", "f1g2"],
     ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3"],
+    ["e2e4", "e7e5", "g1f3", "g8f6", "f3e5"],
+    ["d2d4", "g8f6", "c2c4", "e7e6", "g1f3"],
+    ["c2c4", "c7c5", "g1f3", "b8c6", "d2d4"],
+    ["c2c4", "e7e5", "b1c3", "b8c6", "g2g3"],
+    ["b2b3", "e7e5", "c1b2", "b8c6", "e2e3"],
+    ["f2f4", "d7d5", "g1f3", "g8f6", "e2e3"],
+    ["g2g3", "d7d5", "f1g2", "g8f6", "c2c4"],
+    ["e2e4", "c7c5", "b1c3", "d7d6", "f2f4"],
+    ["d2d4", "d7d5", "c1f4", "g8f6", "e2e3"],
+    ["e2e4", "c7c6", "d2d4", "d7d5", "e4e5"],
+    ["e2e4", "e7e6", "d2d4", "d7d5", "e4e5"],
+    ["d2d4", "g8f6", "c2c4", "e7e6", "g1f3"],
 ]
+
+
+def paired_opening_indices(games: int) -> list[int]:
+    """Return a seeded shuffled schedule, with each opening shared by an opposite-colour pair."""
+    pair_count = (games + 1) // 2
+    order = []
+    while len(order) < pair_count:
+        batch = list(range(len(OPENINGS)))
+        random.shuffle(batch)
+        order.extend(batch)
+    return order[:pair_count]
 
 
 def elo_diff(score: float) -> float:
@@ -86,7 +109,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default="./build/shahmat")
     ap.add_argument("--opponent", default="/usr/games/stockfish")
-    ap.add_argument("--games", type=int, default=100)
+    ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--elo", type=int, default=2000, help="Stockfish UCI_Elo")
     ap.add_argument("--movetime", type=int, default=100, help="ms per move for both engines")
     ap.add_argument("--depth", type=int, default=0, help="use fixed depth for shahmat instead")
@@ -101,8 +124,11 @@ def main() -> int:
     ap.add_argument("--opponent-option", action="append", default=[], metavar="NAME=VALUE",
                     help="UCI option for the opponent (ignored for Stockfish strength limits)")
     args = ap.parse_args()
+    if args.games < 1:
+        ap.error("--games must be at least 1")
 
     random.seed(args.seed)
+    opening_indices = paired_opening_indices(args.games)
     limit_white = chess.engine.Limit(time=args.movetime / 1000)
     our_limit = chess.engine.Limit(depth=args.depth) if args.depth else limit_white
 
@@ -130,7 +156,7 @@ def main() -> int:
 
     try:
         for i in range(args.games):
-            opening = OPENINGS[i % len(OPENINGS)]
+            opening = OPENINGS[opening_indices[i // 2]]
             ours_is_white = i % 2 == 0
             white, black = (ours, theirs) if ours_is_white else (theirs, ours)
             other = f"sf{args.elo}" if args.elo > 0 else "opponent"
@@ -176,6 +202,7 @@ def main() -> int:
     hi = elo_diff(min(p + 1.96 * se, 1 - 1e-3))
     summary = {
         "games": n, "wins": wins, "draws": draws, "losses": losses,
+        "opening_count": len(OPENINGS), "paired_colours": True, "seed": args.seed,
         "score": round(p, 4), "elo_diff": round(elo_diff(p), 1),
         "elo_ci95": [round(lo, 1), round(hi, 1)],
         "opponent_elo": args.elo, "movetime_ms": args.movetime, "depth": args.depth,
